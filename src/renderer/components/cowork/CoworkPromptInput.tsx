@@ -21,6 +21,7 @@ import { getCompactFolderName } from '../../utils/path';
 type CoworkAttachment = DraftAttachment;
 
 const INPUT_FILE_LABEL = '输入文件';
+const INPUT_HISTORY_MAX = 50;
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg']);
 
@@ -123,6 +124,10 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const folderButtonRef = useRef<HTMLButtonElement>(null);
     const dragDepthRef = useRef(0);
+    // Input history for ArrowUp / ArrowDown navigation (terminal-style)
+    const inputHistoryRef = useRef<string[]>([]);
+    const historyIndexRef = useRef(-1);
+    const savedDraftRef = useRef<string>('');
 
   // 暴露方法给父组件
   React.useImperativeHandle(ref, () => ({
@@ -269,6 +274,16 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     }
     const result = await onSubmit(finalPrompt, skillPrompt, imageAtts.length > 0 ? imageAtts : undefined);
     if (result === false) return;
+    // Push submitted text to input history (deduplicate consecutive identical entries)
+    const trimmedForHistory = value.trim();
+    if (trimmedForHistory) {
+      const history = inputHistoryRef.current;
+      if (history[0] !== trimmedForHistory) {
+        inputHistoryRef.current = [trimmedForHistory, ...history].slice(0, INPUT_HISTORY_MAX);
+      }
+    }
+    historyIndexRef.current = -1;
+    savedDraftRef.current = '';
     setValue('');
     dispatch(setDraftPrompt({ sessionId: draftKey, draft: '' }));
     dispatch(clearDraftAttachments(draftKey));
@@ -298,6 +313,62 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         event.preventDefault();
         document.execCommand('insertText', false, '\n');
       }
+      return;
+    }
+
+    // ArrowUp / ArrowDown: navigate input history (terminal-style)
+    // Only trigger when the cursor is on the first/last line to avoid interfering with multi-line editing.
+    const textarea = event.currentTarget;
+    if (event.key === 'ArrowUp' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const cursorAtFirstLine = textarea.selectionStart === textarea.selectionEnd &&
+        textarea.value.lastIndexOf('\n', textarea.selectionStart - 1) === -1;
+      if (!cursorAtFirstLine) return;
+      const history = inputHistoryRef.current;
+      if (history.length === 0) return;
+      const nextIndex = historyIndexRef.current + 1;
+      if (nextIndex >= history.length) return;
+      if (historyIndexRef.current === -1) {
+        savedDraftRef.current = value;
+      }
+      historyIndexRef.current = nextIndex;
+      event.preventDefault();
+      setValue(history[nextIndex]);
+      // Move cursor to end after state update
+      requestAnimationFrame(() => {
+        const ta = textareaRef.current;
+        if (ta) {
+          ta.selectionStart = ta.value.length;
+          ta.selectionEnd = ta.value.length;
+        }
+      });
+      return;
+    }
+
+    if (event.key === 'ArrowDown' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (historyIndexRef.current === -1) return;
+      const newlineIndex = textarea.value.indexOf('\n', textarea.selectionEnd);
+      const cursorAtLastLine = textarea.selectionStart === textarea.selectionEnd &&
+        newlineIndex === -1;
+      if (!cursorAtLastLine) return;
+      const history = inputHistoryRef.current;
+      const nextIndex = historyIndexRef.current - 1;
+      event.preventDefault();
+      if (nextIndex < 0) {
+        historyIndexRef.current = -1;
+        setValue(savedDraftRef.current);
+        savedDraftRef.current = '';
+      } else {
+        historyIndexRef.current = nextIndex;
+        setValue(history[nextIndex]);
+      }
+      // Move cursor to end after state update
+      requestAnimationFrame(() => {
+        const ta = textareaRef.current;
+        if (ta) {
+          ta.selectionStart = ta.value.length;
+          ta.selectionEnd = ta.value.length;
+        }
+      });
     }
   };
 
