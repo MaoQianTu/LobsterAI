@@ -259,6 +259,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     imageLimitReached: '最多上传 10 张图片',
     imageReadError: '读取图片失败',
     imageInputNotSupported: '当前模型不支持图像输入',
+    imagePreviewClose: '关闭图片预览',
     
     // 模型选择
     selectModel: '选择模型',
@@ -1449,6 +1450,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     imageLimitReached: 'Up to 10 images',
     imageReadError: 'Failed to read image',
     imageInputNotSupported: 'Current model does not support images',
+    imagePreviewClose: 'Close image preview',
     
     // Model Selection
     selectModel: 'Select Model',

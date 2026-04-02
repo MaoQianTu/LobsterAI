@@ -475,6 +475,7 @@ const findFallbackPathFromContext = (
 const createMarkdownComponents = (
   resolveLocalFilePath?: (href: string, text: string) => string | null,
   showRevealInFolderAction = false,
+  onImageClick?: (src: string) => void,
 ) => ({
   p: ({ node, className, children, ...props }: any) => (
     <p className="my-1 first:mt-0 last:mb-0 leading-6 text-foreground" {...props}>
@@ -558,7 +559,16 @@ const createMarkdownComponents = (
     const resolvedSrc = typeof src === 'string' && src.startsWith('file://')
       ? src.replace(/^file:\/\//, 'localfile://')
       : src;
-    return <img className="max-w-full h-auto rounded-xl my-4" src={resolvedSrc} alt={alt} {...props} />;
+    const isClickable = typeof onImageClick === 'function' && !!resolvedSrc;
+    return (
+      <img
+        className={`max-w-full h-auto rounded-xl my-4${isClickable ? ' cursor-zoom-in hover:opacity-90 transition-opacity' : ''}`}
+        src={resolvedSrc}
+        alt={alt}
+        onClick={isClickable ? () => onImageClick(resolvedSrc) : undefined}
+        {...props}
+      />
+    );
   },
   hr: ({ node, ...props }: any) => (
     <hr className="my-5 border-border" {...props} />
@@ -733,22 +743,43 @@ const MarkdownContent: React.FC<MarkdownContentProps> = ({
   resolveLocalFilePath,
   showRevealInFolderAction = false,
 }) => {
+  const [expandedImage, setExpandedImage] = useState<string | null>(null);
+
   const components = useMemo(
-    () => createMarkdownComponents(resolveLocalFilePath, showRevealInFolderAction),
+    () => createMarkdownComponents(resolveLocalFilePath, showRevealInFolderAction, setExpandedImage),
     [resolveLocalFilePath, showRevealInFolderAction]
   );
   const normalizedContent = useMemo(() => normalizeDisplayMath(encodeFileUrlsInMarkdown(content)), [content]);
   return (
-    <div className={`markdown-content text-[15px] leading-6 ${className}`}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
-        urlTransform={safeUrlTransform}
-        components={components}
-      >
-        {normalizedContent}
-      </ReactMarkdown>
-    </div>
+    <>
+      <div className={`markdown-content text-[15px] leading-6 ${className}`}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, remarkMath]}
+          rehypePlugins={[rehypeKatex]}
+          urlTransform={safeUrlTransform}
+          components={components}
+        >
+          {normalizedContent}
+        </ReactMarkdown>
+      </div>
+      {expandedImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 cursor-pointer"
+          onClick={() => setExpandedImage(null)}
+          aria-label={i18nService.t('imagePreviewClose')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => { if (e.key === 'Escape' || e.key === 'Enter') setExpandedImage(null); }}
+        >
+          <img
+            src={expandedImage}
+            alt=""
+            className="max-h-[90vh] max-w-[90vw] object-contain rounded-lg shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+    </>
   );
 };
 
