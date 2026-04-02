@@ -2570,7 +2570,7 @@ export class CoworkRunner extends EventEmitter {
     }
 
     if (eventType === 'result') {
-      // Log token usage for observability
+      // Log token usage for observability and forward to renderer
       const usage = (payload.usage ?? (payload.result && typeof payload.result === 'object' ? (payload.result as Record<string, unknown>).usage : undefined)) as Record<string, unknown> | undefined;
       if (usage) {
         coworkLog('INFO', 'tokenUsage', 'Turn token usage', {
@@ -2579,6 +2579,12 @@ export class CoworkRunner extends EventEmitter {
           outputTokens: usage.output_tokens,
           cacheReadInputTokens: usage.cache_read_input_tokens,
           cacheCreationInputTokens: usage.cache_creation_input_tokens,
+        });
+        this.emit('tokenUsage', sessionId, {
+          inputTokens: Number(usage.input_tokens ?? 0),
+          outputTokens: Number(usage.output_tokens ?? 0),
+          cacheReadInputTokens: Number(usage.cache_read_input_tokens ?? 0),
+          cacheCreationInputTokens: Number(usage.cache_creation_input_tokens ?? 0),
         });
       }
 

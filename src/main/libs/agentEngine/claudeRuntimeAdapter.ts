@@ -75,5 +75,8 @@ export class ClaudeRuntimeAdapter extends EventEmitter implements CoworkRuntime 
     this.runner.on('error', (sessionId, error) => {
       this.emit('error', sessionId, error);
     });
+    this.runner.on('tokenUsage', (sessionId, usage) => {
+      this.emit('tokenUsage', sessionId, usage);
+    });
   }
 }

@@ -277,6 +277,11 @@ contextBridge.exposeInMainWorld('electron', {
       ipcRenderer.on('cowork:stream:error', handler);
       return () => ipcRenderer.removeListener('cowork:stream:error', handler);
     },
+    onStreamTokenUsage: (callback: (data: { sessionId: string; usage: { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheCreationInputTokens: number } }) => void) => {
+      const handler = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('cowork:stream:tokenUsage', handler);
+      return () => ipcRenderer.removeListener('cowork:stream:tokenUsage', handler);
+    },
     onSessionsChanged: (callback: () => void) => {
       const handler = () => callback();
       ipcRenderer.on('cowork:sessions:changed', handler);

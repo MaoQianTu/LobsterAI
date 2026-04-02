@@ -5,6 +5,14 @@ export interface CoworkImageAttachment {
   base64Data: string;
 }
 
+// Accumulated token usage for a cowork session (in-memory, not persisted)
+export interface CoworkTokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadInputTokens: number;
+  cacheCreationInputTokens: number;
+}
+
 // Cowork session status
 export type CoworkSessionStatus = 'idle' | 'running' | 'completed' | 'error';
 
@@ -204,7 +212,8 @@ export type CoworkStreamEventType =
   | 'tool_result'
   | 'permission_request'
   | 'complete'
-  | 'error';
+  | 'error'
+  | 'tokenUsage';
 
 export interface CoworkStreamEvent {
   type: CoworkStreamEventType;
@@ -214,5 +223,6 @@ export interface CoworkStreamEvent {
     permission?: CoworkPermissionRequest;
     error?: string;
     claudeSessionId?: string;
+    tokenUsage?: CoworkTokenUsage;
   };
 }

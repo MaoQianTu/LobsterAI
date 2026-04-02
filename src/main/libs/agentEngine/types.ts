@@ -12,12 +12,20 @@ export interface PermissionRequest {
   toolUseId?: string | null;
 }
 
+export interface CoworkTurnTokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadInputTokens: number;
+  cacheCreationInputTokens: number;
+}
+
 export interface CoworkRuntimeEvents {
   message: (sessionId: string, message: CoworkMessage) => void;
   messageUpdate: (sessionId: string, messageId: string, content: string) => void;
   permissionRequest: (sessionId: string, request: PermissionRequest) => void;
   complete: (sessionId: string, claudeSessionId: string | null) => void;
   error: (sessionId: string, error: string) => void;
+  tokenUsage: (sessionId: string, usage: CoworkTurnTokenUsage) => void;
 }
 
 export type CoworkImageAttachment = {

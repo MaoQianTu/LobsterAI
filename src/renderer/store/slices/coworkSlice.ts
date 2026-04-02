@@ -6,6 +6,7 @@ import type {
   CoworkConfig,
   CoworkPermissionRequest,
   CoworkSessionStatus,
+  CoworkTokenUsage,
 } from '../../types/cowork';
 
 export interface DraftAttachment {
@@ -28,6 +29,8 @@ interface CoworkState {
   remoteManaged: boolean;
   pendingPermissions: CoworkPermissionRequest[];
   config: CoworkConfig;
+  /** Accumulated token usage keyed by sessionId (in-memory only, not persisted) */
+  sessionTokenUsage: Record<string, CoworkTokenUsage>;
 }
 
 const initialState: CoworkState = {
@@ -52,6 +55,7 @@ const initialState: CoworkState = {
     memoryGuardLevel: 'strict',
     memoryUserMemoriesMaxItems: 12,
   },
+  sessionTokenUsage: {},
 };
 
 const markSessionRead = (state: CoworkState, sessionId: string | null) => {
@@ -338,6 +342,22 @@ const coworkSlice = createSlice({
     clearDraftAttachments(state, action: PayloadAction<string>) {
       delete state.draftAttachments[action.payload];
     },
+
+    accumulateTokenUsage(state, action: PayloadAction<{ sessionId: string; usage: CoworkTokenUsage }>) {
+      const { sessionId, usage } = action.payload;
+      const prev = state.sessionTokenUsage[sessionId] ?? {
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadInputTokens: 0,
+        cacheCreationInputTokens: 0,
+      };
+      state.sessionTokenUsage[sessionId] = {
+        inputTokens: prev.inputTokens + (usage.inputTokens || 0),
+        outputTokens: prev.outputTokens + (usage.outputTokens || 0),
+        cacheReadInputTokens: prev.cacheReadInputTokens + (usage.cacheReadInputTokens || 0),
+        cacheCreationInputTokens: prev.cacheCreationInputTokens + (usage.cacheCreationInputTokens || 0),
+      };
+    },
   },
 });
 
@@ -365,6 +385,7 @@ export const {
   setConfig,
   updateConfig,
   clearCurrentSession,
+  accumulateTokenUsage,
 } = coworkSlice.actions;
 
 export default coworkSlice.reducer;

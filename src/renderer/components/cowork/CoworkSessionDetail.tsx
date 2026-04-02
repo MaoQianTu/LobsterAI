@@ -11,6 +11,7 @@ import {
   CheckIcon,
   ChevronRightIcon,
   PhotoIcon,
+  ChartBarIcon,
 } from '@heroicons/react/24/outline';
 import { ShareIcon } from '@heroicons/react/20/solid';
 import InformationCircleIcon from '../icons/InformationCircleIcon';
@@ -1335,6 +1336,9 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
   const isStreaming = useSelector((state: RootState) => state.cowork.isStreaming);
   const remoteManaged = useSelector((state: RootState) => state.cowork.remoteManaged);
   const skills = useSelector((state: RootState) => state.skill.skills);
+  const tokenUsage = useSelector((state: RootState) =>
+    currentSession ? state.cowork.sessionTokenUsage[currentSession.id] ?? null : null
+  );
   const detailRootRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true);
@@ -1366,6 +1370,11 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
   const actionButtonRef = useRef<HTMLButtonElement>(null);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [isExportingImage, setIsExportingImage] = useState(false);
+
+  // Token usage panel state
+  const [showTokenPanel, setShowTokenPanel] = useState(false);
+  const tokenButtonRef = useRef<HTMLButtonElement>(null);
+  const tokenPanelRef = useRef<HTMLDivElement>(null);
 
   // Rename states
   const [isRenaming, setIsRenaming] = useState(false);
@@ -1410,6 +1419,33 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
     turnElsCacheRef.current = [];
     if (navigatingTimerRef.current) clearTimeout(navigatingTimerRef.current);
     setHoveredRailIndex(null);
+  }, [currentSession?.id]);
+
+  // Close token panel on outside click or session change
+  useEffect(() => {
+    if (!showTokenPanel) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        !tokenPanelRef.current?.contains(target) &&
+        !tokenButtonRef.current?.contains(target)
+      ) {
+        setShowTokenPanel(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowTokenPanel(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [showTokenPanel]);
+
+  useEffect(() => {
+    setShowTokenPanel(false);
   }, [currentSession?.id]);
 
   // Close menu on outside click
@@ -2036,8 +2072,21 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
           )}
         </div>
 
-        {/* Right side: Folder + Menu */}
+        {/* Right side: Token Usage + Folder + Menu */}
         <div className="non-draggable flex items-center gap-1">
+          {/* Token usage button */}
+          {tokenUsage && (
+            <button
+              ref={tokenButtonRef}
+              type="button"
+              onClick={() => setShowTokenPanel((v) => !v)}
+              className={`p-1.5 rounded-lg transition-colors ${showTokenPanel ? 'text-primary bg-primary-muted' : 'text-secondary hover:bg-surface-raised'}`}
+              aria-label={i18nService.t('tokenUsagePanel')}
+              title={i18nService.t('tokenUsagePanel')}
+            >
+              <ChartBarIcon className="h-4 w-4" />
+            </button>
+          )}
           {/* Folder button */}
           <button
             type="button"
@@ -2064,6 +2113,67 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
           <WindowTitleBar inline className="ml-1" />
         </div>
       </div>
+
+      {/* Token Usage Popover */}
+      {showTokenPanel && (
+        <div
+          className="fixed z-50"
+          style={(() => {
+            const btn = tokenButtonRef.current;
+            if (!btn) return { top: 52, right: 60 };
+            const rect = btn.getBoundingClientRect();
+            return { top: rect.bottom + 8, right: window.innerWidth - rect.right };
+          })()}
+        >
+          <div
+            ref={tokenPanelRef}
+            className="w-64 rounded-xl border border-border bg-surface shadow-popover overflow-hidden popover-enter"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <ChartBarIcon className="h-4 w-4 text-primary" />
+                {i18nService.t('tokenUsagePanel')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowTokenPanel(false)}
+                className="text-secondary hover:text-foreground transition-colors text-lg leading-none"
+                aria-label={i18nService.t('close')}
+              >
+                ×
+              </button>
+            </div>
+            {tokenUsage ? (
+              <div className="px-4 py-3 space-y-2">
+                {[
+                  { label: i18nService.t('tokenUsageInput'), value: tokenUsage.inputTokens },
+                  { label: i18nService.t('tokenUsageOutput'), value: tokenUsage.outputTokens },
+                  { label: i18nService.t('tokenUsageCacheRead'), value: tokenUsage.cacheReadInputTokens },
+                  { label: i18nService.t('tokenUsageCacheCreate'), value: tokenUsage.cacheCreationInputTokens },
+                ].map(({ label, value }) => (
+                  <div key={label} className="flex items-center justify-between">
+                    <span className="text-xs text-secondary">{label}</span>
+                    <span className="text-xs font-mono text-foreground tabular-nums">
+                      {value.toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+                <div className="border-t border-border pt-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground">{i18nService.t('tokenUsageTotal')}</span>
+                  <span className="text-xs font-mono font-semibold text-primary tabular-nums">
+                    {(tokenUsage.inputTokens + tokenUsage.outputTokens + tokenUsage.cacheReadInputTokens + tokenUsage.cacheCreationInputTokens).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="px-4 py-3 text-xs text-secondary">
+                {i18nService.t('tokenUsageNoData')}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Floating Menu */}
       {menuPosition && (

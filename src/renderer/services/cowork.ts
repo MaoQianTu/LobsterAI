@@ -17,6 +17,7 @@ import {
   clearPendingPermissions,
   setConfig,
   clearCurrentSession,
+  accumulateTokenUsage,
 } from '../store/slices/coworkSlice';
 import type {
   CoworkSession,
@@ -159,6 +160,14 @@ class CoworkService {
       }
     });
     this.streamListenerCleanups.push(errorCleanup);
+
+    // Token usage listener - accumulates per-turn usage into Redux state
+    const tokenUsageCleanup = cowork.onStreamTokenUsage?.(({ sessionId, usage }) => {
+      store.dispatch(accumulateTokenUsage({ sessionId, usage }));
+    });
+    if (tokenUsageCleanup) {
+      this.streamListenerCleanups.push(tokenUsageCleanup);
+    }
 
     // Sessions changed listener (new channel sessions discovered by polling)
     const sessionsChangedCleanup = cowork.onSessionsChanged(() => {

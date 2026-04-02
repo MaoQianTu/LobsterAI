@@ -371,6 +371,7 @@ interface IElectronAPI {
     onStreamPermissionDismiss: (callback: (data: { requestId: string }) => void) => () => void;
     onStreamComplete: (callback: (data: { sessionId: string; claudeSessionId: string | null }) => void) => () => void;
     onStreamError: (callback: (data: { sessionId: string; error: string }) => void) => () => void;
+    onStreamTokenUsage: (callback: (data: { sessionId: string; usage: { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheCreationInputTokens: number } }) => void) => () => void;
     onSessionsChanged: (callback: () => void) => () => void;
   };
   dialog: {

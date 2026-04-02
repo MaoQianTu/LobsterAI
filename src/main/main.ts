@@ -1100,6 +1100,14 @@ const bindCoworkRuntimeForwarder = (): void => {
     });
   });
 
+  runtime.on('tokenUsage', (sessionId: string, usage: any) => {
+    const windows = BrowserWindow.getAllWindows();
+    windows.forEach((win) => {
+      if (win.isDestroyed()) return;
+      win.webContents.send('cowork:stream:tokenUsage', { sessionId, usage });
+    });
+  });
+
   coworkRuntimeForwarderBound = true;
 };
 
